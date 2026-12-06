@@ -100,7 +100,8 @@ export function showMain(panel = 'home', animated = false) {
   ];
   const bg = wideImg(s, 'homeScreenBG.jpg', 0, 0, 960, 960, 'slide', 'stretch', homeEdges);
   const burst = box(s, -280, 0, 965, 960, 'slide');
-  img(burst, 'homeSunburst.png', 0, 0, 965, 960, 'spin');
+  // Rays extended past the original's edge (tools/extend_sunburst.py) so they reach wide-screen corners
+  img(burst, 'homeSunburst-wide.png', 482.5 - 640, 480 - 640, 1280, 1280, 'spin');
   const tree = wideImg(s, 'homeScreenTree.png', 0, 0, 960, 960, 'slide', 'reflect', homeEdges);
   const cont = box(s, 0, 0, 960, 960, 'slide');
 
