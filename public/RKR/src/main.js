@@ -1,5 +1,5 @@
 // Boot, game flow between the menus and gameplay, and the fixed-timestep main loop.
-import { WIN_W, WIN_H, loadAtlas, loadFont, loadImage } from './engine.js';
+import { WIN_W, WIN_H, BASE_WIN_W, MAX_WIN_W, setViewWidth, safeArea, loadAtlas, loadFont, loadImage } from './engine.js';
 import { GameScene, prepareLevel } from './game.js';
 import { game, savedGame, options, achievements, loadPossiblePoints } from './model.js';
 import { keys, onKeyDown, setTouchMode } from './input.js';
@@ -16,10 +16,50 @@ let scene = null;
 let paused = false;
 let loadToken = 0;
 
-// Keep the 480x320 menu layer scaled to the stage
-function fitUI() { uiRoot.style.setProperty('--k', String(stage.clientWidth / WIN_W)); }
-window.addEventListener('resize', fitUI);
-fitUI();
+// ------------------------------------------------------------------ view shape
+// The game is always 320 points tall. Inside the desktop iPhone frame it stays 3:2 (480 wide); full
+// screen on wider displays it widens up to MAX_WIN_W to show more of the level. Narrower than 3:2
+// gets bars top and bottom, as before.
+const framedQuery = matchMedia('(hover: hover) and (pointer: fine) and (min-width: 700px) and (min-height: 420px)');
+const isPublicBuild = !!document.querySelector('meta[name="rkr-public"]');
+// Local testing: ?view=696 forces a view width (and drops the desktop iPhone frame so it can show)
+const forcedWidth = isPublicBuild ? 0 : Number(new URLSearchParams(location.search).get('view')) || 0;
+if (forcedWidth) document.documentElement.classList.add('no-frame');
+const insetProbe = document.createElement('div');
+insetProbe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;' +
+  'padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
+document.body.appendChild(insetProbe);
+
+function viewWidthForWindow() {
+  if (forcedWidth) return Math.max(BASE_WIN_W, Math.min(MAX_WIN_W, forcedWidth));
+  if (framedQuery.matches) return BASE_WIN_W;
+  const w = WIN_H * innerWidth / Math.max(1, innerHeight);
+  return Math.max(BASE_WIN_W, Math.min(MAX_WIN_W, Math.round(w / 2) * 2));
+}
+
+function fitView() {
+  const w = viewWidthForWindow();
+  const changed = w !== WIN_W;
+  if (changed) {
+    setViewWidth(w);
+    canvas.width = w * 2;
+    document.documentElement.style.setProperty('--aspect', String(w / WIN_H));
+  }
+  // Points per CSS pixel, then the screen insets (camera cutout, rounded corners) in points
+  const r = stage.getBoundingClientRect();
+  const k = r.height / WIN_H || 1;
+  const cs = getComputedStyle(insetProbe);
+  safeArea.left = Math.max(0, parseFloat(cs.paddingLeft) - r.left) / k;
+  safeArea.right = Math.max(0, parseFloat(cs.paddingRight) - (innerWidth - r.right)) / k;
+  // The 480x320 menu layer is scaled to the stage height and centered
+  uiRoot.style.setProperty('--k', String(k));
+  uiRoot.style.left = `${(r.width - BASE_WIN_W * k) / 2}px`;
+  uiRoot.style.setProperty('--pad', `${(WIN_W - BASE_WIN_W) / 2 + 1}px`);
+  if (scene) scene.relayout();
+}
+window.addEventListener('resize', fitView);
+framedQuery.addEventListener?.('change', fitView);
+fitView();
 
 // ------------------------------------------------------------------ boot
 async function boot() {
@@ -72,6 +112,7 @@ async function startLevel(chapter, level, { death = false } = {}) {
     });
     paused = false;
     last = performance.now();
+    fitView();
   } catch (err) {
     console.error(err);
     menus.showLevelSelect(chapter);

@@ -5,6 +5,7 @@
 @font-face { font-family: "Interstate RKR Regular"; src: url(assets/fonts/Interstate-Regular.ttf); font-display: block; }
 
 :root {
+  --aspect: 1.5;   /* view width / height: 3:2, widened by main.js on wider screens */
   --ink: #fff;
   --night: #000;
   color-scheme: dark;
@@ -19,8 +20,8 @@ html, body {
 
 #stage {
   position: absolute; left: 50%; top: 50%;
-  width: min(100vw, 150vh); height: min(66.667vw, 100vh);
-  width: min(100dvw, 150dvh); height: min(66.667dvw, 100dvh);
+  width: min(100vw, 100vh * var(--aspect)); height: min(100vw / var(--aspect), 100vh);
+  width: min(100dvw, 100dvh * var(--aspect)); height: min(100dvw / var(--aspect), 100dvh);
   transform: translate(-50%, -50%);
   overflow: hidden; background: #000;
 }
@@ -30,24 +31,24 @@ canvas { display: block; width: 100%; height: 100%; }
 #device { display: contents; }
 .device-art, .home-button { display: none; }
 @media (hover: hover) and (pointer: fine) and (min-width: 700px) and (min-height: 420px) {
-  #device {
+  html:not(.no-frame) #device {
     display: block; position: absolute; left: 50%; top: 50%;
     width: min(94vw, calc(94vh * 694 / 392)); aspect-ratio: 694 / 392;
     transform: translate(-50%, -50%);
   }
-  .device-art { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+  html:not(.no-frame) .device-art { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
   /* The game fills the drawn 3:2 screen exactly (x 296-794, y 137-469 of the 694x392 drawing) */
-  #device #stage {
+  html:not(.no-frame) #device #stage {
     left: 13.833%; top: 7.398%; width: 71.758%; height: 84.694%;
     transform: none;
   }
-  .home-button {
+  html:not(.no-frame) .home-button {
     display: block; position: absolute; left: 87.608%; top: 42.857%; width: 7.781%; height: 13.776%;
     border: 0; padding: 0; border-radius: 50%; background: transparent; cursor: pointer;
   }
-  .home-button:hover { background: rgba(255, 255, 255, .08); }
-  .home-button:active { background: rgba(255, 255, 255, .18); }
-  .home-button:focus-visible { outline: 2px solid #ffd34d; outline-offset: 2px; }
+  html:not(.no-frame) .home-button:hover { background: rgba(255, 255, 255, .08); }
+  html:not(.no-frame) .home-button:active { background: rgba(255, 255, 255, .18); }
+  html:not(.no-frame) .home-button:focus-visible { outline: 2px solid #ffd34d; outline-offset: 2px; }
 }
 
 /* Menus are laid out in the original 480x320 point space and scaled to the stage */
@@ -58,8 +59,13 @@ canvas { display: block; width: 100%; height: 100%; }
   pointer-events: none;   /* let clicks/taps through to the game canvas when no menu is showing */
 }
 .screen { position: absolute; inset: 0; overflow: hidden; background: #000; pointer-events: auto; }
-.screen.overlay { background: transparent; }
-.screen.overlay.dim, .screen.dim { background: rgba(0, 0, 0, 0.85); }
+/* Menus stay 3:2 in the middle of a wider view (--pad points of extra room each side, set by main.js).
+   Backgrounds carry on into that room; anything further out stays clipped as before. */
+.screen { overflow: visible; clip-path: inset(0 calc(var(--pad, 0px) * -1)); box-shadow: 0 0 0 600px #000; }
+.mirror { transform: scaleX(-1); }
+.panel-off { visibility: hidden; }
+.screen.overlay { background: transparent; box-shadow: none; }
+.screen.overlay.dim, .screen.dim { background: rgba(0, 0, 0, 0.85); box-shadow: 0 0 0 600px rgba(0, 0, 0, 0.85); }
 .abs { position: absolute; }
 .hidden { display: none !important; }
 .nohit { pointer-events: none; }

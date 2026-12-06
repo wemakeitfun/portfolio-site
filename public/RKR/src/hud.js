@@ -1,5 +1,5 @@
 // HUDNode port: score, high score, health hearts, level title and the pause button.
-import { Node, Sprite, Label, FadeOut, ScaleTo, EaseBackIn, WIN_W, WIN_H, frameFromImage, assets } from './engine.js';
+import { Node, Sprite, Label, FadeOut, ScaleTo, EaseBackIn, WIN_W, WIN_H, frameFromImage, assets, safeArea, BASE_WIN_W } from './engine.js';
 import { game, savedGame } from './model.js';
 
 const POINTS_ANIMATION_TIME = 0.5;
@@ -15,11 +15,11 @@ export class HUD extends Node {
     this.pauseUp = frameFromImage(up, 0.5);
     this.pauseDown = frameFromImage(down, 0.5);
     this.pauseBtn = this.addChild(new Sprite(this.pauseUp));
-    this.pauseBtn.x = 32; this.pauseBtn.y = WIN_H - 30;
+    this.pauseBtn.y = WIN_H - 30;
 
     // Score cluster (top-right)
-    const score = this.addChild(new Node());
-    score.x = WIN_W * 0.98; score.y = WIN_H * 0.98;
+    const score = this.scoreCluster = this.addChild(new Node());
+    score.y = WIN_H * 0.98;
     const header = score.addChild(new Sprite('scoreLabel.png'));
     header.anchorX = 1; header.anchorY = 1;
     this.lblPoints = score.addChild(new Label('0', 'currentScoreFont'));
@@ -33,8 +33,8 @@ export class HUD extends Node {
     }
 
     // Health cluster (top-center)
-    const health = this.addChild(new Node());
-    health.x = WIN_W * 0.5; health.y = WIN_H - 30;
+    const health = this.healthCluster = this.addChild(new Node());
+    health.y = WIN_H - 30;
     const lbl = health.addChild(new Sprite('healthLabel.png'));
     lbl.anchorX = 0.5; lbl.anchorY = 1; lbl.y = 30 - lbl.height;
     const group = health.addChild(new Node());
@@ -54,6 +54,15 @@ export class HUD extends Node {
     this.pointsElapsed = POINTS_ANIMATION_TIME;
     this.onPoints = v => { this.pointsStart = this.pointsShown; this.pointsTarget = v; this.pointsElapsed = 0; };
     game.on('points', this.onPoints);
+    this.layout();
+  }
+
+  // Positions that depend on the view width (called again when the window changes shape)
+  layout() {
+    this.pauseBtn.x = 32 + safeArea.left;
+    this.scoreCluster.x = WIN_W - BASE_WIN_W * 0.02 - safeArea.right;
+    this.healthCluster.x = WIN_W * 0.5;
+    if (this.levelTitle) this.levelTitle.x = WIN_W * 0.5;
   }
 
   destroy() { game.off('points', this.onPoints); }

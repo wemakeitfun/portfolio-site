@@ -1,6 +1,6 @@
 // Port of GameScene.m — builds a level, runs the camera and the active-box, handles win/death.
 import {
-  Node, Sprite, WIN_W, WIN_H, assets, frameFromImage, loadImage, loadAtlas, FadeIn, Sequence, Call, JumpBy, MoveBy, MoveTo,
+  Node, Sprite, WIN_W, WIN_H, BASE_WIN_W, assets, frameFromImage, loadImage, loadAtlas, FadeIn, Sequence, Call, JumpBy, MoveBy, MoveTo,
   rectIntersects, rectContains, rectInset, vibrate,
 } from './engine.js';
 import { TileMap, loadLevel, bool } from './tilemap.js';
@@ -31,10 +31,16 @@ class ScrollingBackground extends Sprite {
     super(frameFromImage(img, 1));
     this.anchorX = 0; this.anchorY = 0;
     this.scaleX = scaleX; this.scaleY = scaleY;
+    this.worldWidth = worldWidth; this.worldHeight = worldHeight;
+    this.layout();
+  }
+  // How far it scrolls per point of camera movement (the far edge lines up with the level's far edge)
+  layout() {
     this.factorX = 0; this.factorY = 0;
-    // Vertical backgrounds measure against the screen width, as the original did
-    if (worldHeight) this.factorY = (this.height * scaleY - WIN_W) / Math.max(1, worldHeight - WIN_W);
-    else this.factorX = (this.width * scaleX - WIN_W) / Math.max(1, worldWidth - WIN_W);
+    // Vertical backgrounds measure against the original screen width, as the original did
+    const h = this.worldHeight;
+    if (h) this.factorY = (this.height * this.scaleY - BASE_WIN_W) / Math.max(1, h - BASE_WIN_W);
+    else this.factorX = (this.width * this.scaleX - WIN_W) / Math.max(1, this.worldWidth - WIN_W);
   }
   updateWithDelta(dx, dy) { this.x += dx * this.factorX; this.y += dy * this.factorY; }
 }
@@ -86,6 +92,29 @@ const THEMES = {
     { type: 'scroll', image: 'ch5_chapter5_bg_002.png', vertical: true },
   ],
 };
+
+// The death screen fades in over everything. It's 3:2, so on a wider view it stays centered and its
+// outer strips are mirrored into the extra space (it's grainy dark texture there, so no seam shows)
+class DeathOverlay extends Sprite {
+  draw(ctx) {
+    if (this.opacity <= 0) return;
+    const pad = Math.min((WIN_W - this.width) / 2, this.width / 2);
+    if (pad > 0) {
+      const f = this.frame, W = this.width, H = this.height, src = pad / f.s;
+      ctx.save();
+      ctx.globalAlpha *= this.opacity / 255;
+      ctx.translate(0, H); ctx.scale(-1, -1);   // mirror the left strip about the left edge
+      ctx.drawImage(f.img, f.x, f.y, src, f.h, 0, 0, pad, H);
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= this.opacity / 255;
+      ctx.translate(2 * W, H); ctx.scale(-1, -1);   // and the right strip about the right edge
+      ctx.drawImage(f.img, f.x + f.w - src, f.y, src, f.h, W - pad, 0, pad, H);
+      ctx.restore();
+    }
+    super.draw(ctx);
+  }
+}
 
 // Chapter 2 foreground trees (Chapter2ForegroundTrees.m): [element, x] per level
 const CH2_TREES = {
@@ -346,15 +375,13 @@ export class GameScene extends Node {
     for (const e of this.inactiveEnemies) e.adjustInitialPosition();
     savedGame.savePossiblePoints(game.currentChapter, game.currentLevel, this.totalPossiblePoints());
 
-    // Camera setup
+    // Camera setup (the width-dependent parts live in layoutCamera)
     this.tilemapMaxX = 0;
-    this.tilemapMinX = -(this.worldWidth - WIN_W);
     this.tilemapMaxY = 0;
     this.tilemapMinY = -(this.worldHeight - WIN_H);
-    this.camLeft = this.camRight = WIN_W * 0.5;
     this.camTop = this.camBottom = WIN_H * 0.5;
-    this.activeBoxW = WIN_W + 2 * ACTIVE_BOX_MARGIN;
     this.activeBoxH = WIN_H + 2 * ACTIVE_BOX_MARGIN;
+    this.layoutCamera();
 
     if (data.info.theme === 'chapter2') {
       const trees = new ForegroundTrees(game.currentLevel);
@@ -365,8 +392,9 @@ export class GameScene extends Node {
     this.addVignette();
     this.inputLayer = this.addChild(new InputLayer());
     this.hud = this.addChild(new HUD());
-    this.blackOverlay = this.addChild(new Sprite(frameFromImage(assets.images['assets/ui/death-loadScreen.jpg'], 0.5)));
-    this.blackOverlay.anchorX = 0; this.blackOverlay.anchorY = 0;
+    this.blackOverlay = this.addChild(new DeathOverlay(frameFromImage(assets.images['assets/ui/death-loadScreen.jpg'], 0.5)));
+    this.blackOverlay.anchorX = 0.5; this.blackOverlay.anchorY = 0;
+    this.blackOverlay.x = WIN_W * 0.5;
     this.blackOverlay.opacity = 0;
     this.hud.addLevelNumberString();
 
@@ -376,6 +404,27 @@ export class GameScene extends Node {
     for (const p of this.parallax) p.updateWithDelta(this.gameLayer.x - before, this.gameLayer.y - beforeY);
 
     this.addPlayer();
+  }
+
+  // ---------------------------------------------------------------- view width
+  layoutCamera() {
+    this.tilemapMinX = -(this.worldWidth - WIN_W);
+    this.camLeft = this.camRight = WIN_W * 0.5;
+    this.activeBoxW = WIN_W + 2 * ACTIVE_BOX_MARGIN;
+  }
+
+  // The window changed shape mid-level: re-fit everything that depends on the view width
+  relayout() {
+    this.layoutCamera();
+    const g = this.gameLayer;
+    g.x = Math.round(Math.min(this.tilemapMaxX, Math.max(this.tilemapMinX, g.x)));
+    for (const p of this.parallax) {
+      if (p instanceof ScrollingBackground) { p.layout(); p.x = g.x * p.factorX; }
+    }
+    this.layoutVignette();
+    this.blackOverlay.x = WIN_W * 0.5;
+    this.hud.layout();
+    this.inputLayer.layout();
   }
 
   // ---------------------------------------------------------------- scheduler
@@ -706,12 +755,13 @@ export class GameScene extends Node {
       const s = this.addChild(new Sprite(f));
       s.scaleX = 1.875; s.scaleY = 2.5;
       s.anchorX = ax; s.anchorY = ay; s.x = x; s.y = y; s.flipX = fx; s.flipY = fy;
+      return s;
     };
     corner(0, 0, 0, 0, false, false);
     corner(0, 1, 0, WIN_H, false, true);
-    corner(1, 1, WIN_W, WIN_H, true, true);
-    corner(1, 0, WIN_W, 0, true, false);
+    this.rightCorners = [corner(1, 1, WIN_W, WIN_H, true, true), corner(1, 0, WIN_W, 0, true, false)];
   }
+  layoutVignette() { for (const s of this.rightCorners) s.x = WIN_W; }
 
   levelSpecificSetup() {
     const c = game.currentChapter, l = game.currentLevel;

@@ -1,5 +1,5 @@
 // HorizontalInputLayer port: keyboard, gamepad and the original on-screen D-pad + jump button.
-import { Node, Sprite, WIN_W, rectContains } from './engine.js';
+import { Node, Sprite, WIN_W, BASE_WIN_W, rectContains, safeArea } from './engine.js';
 
 const LEFT_KEYS = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT_KEYS = new Set(['ArrowRight', 'KeyD']);
@@ -54,14 +54,23 @@ export class InputLayer extends Node {
     this.rightUp = this.addChild(new Sprite('dpad-right.png'));
     this.rightDown = this.addChild(new Sprite('dpad-right-active.png'));
     for (const s of [this.leftUp, this.leftDown, this.rightUp, this.rightDown]) { s.anchorX = 0; s.anchorY = 0; }
-    this.leftUp.x = this.leftDown.x = 36; this.leftUp.y = this.leftDown.y = 27;
-    this.rightUp.x = this.rightDown.x = 119; this.rightUp.y = this.rightDown.y = 27;
-    const pad = 50;
-    this.leftPadRect = { x: 0, y: 0, w: 36 + this.leftUp.width, h: 27 + this.leftUp.height + pad };
-    this.rightPadRect = { x: 119, y: 0, w: this.rightUp.width + pad, h: 27 + this.rightUp.height + pad };
+    this.leftUp.y = this.leftDown.y = 27;
+    this.rightUp.y = this.rightDown.y = 27;
     this.jumpBtn = this.addChild(new Sprite('jump.png'));
     this.jumpActive = this.addChild(new Sprite('jump-active.png'));
-    this.jumpBtn.x = this.jumpActive.x = 420; this.jumpBtn.y = this.jumpActive.y = 50;
+    this.jumpBtn.y = this.jumpActive.y = 50;
+    this.layout();
+  }
+
+  // The D-pad hugs the left edge and the jump button the right edge, clear of the screen insets
+  layout() {
+    const l = safeArea.left;
+    this.leftUp.x = this.leftDown.x = 36 + l;
+    this.rightUp.x = this.rightDown.x = 119 + l;
+    const pad = 50;
+    this.leftPadRect = { x: 0, y: 0, w: 36 + l + this.leftUp.width, h: 27 + this.leftUp.height + pad };
+    this.rightPadRect = { x: 119 + l, y: 0, w: this.rightUp.width + pad, h: 27 + this.rightUp.height + pad };
+    this.jumpBtn.x = this.jumpActive.x = WIN_W - (BASE_WIN_W - 420) - safeArea.right;
     this.jumpDividerX = WIN_W * 0.5;
   }
 

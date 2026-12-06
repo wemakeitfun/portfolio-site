@@ -17,6 +17,58 @@ export function box(parent, x, y, w, h, cls = '') {
   return el('div', parent, `abs ${cls}`, pos(x, y, w, h));
 }
 
+// A full-screen background that carries on past the 3:2 menu into a wider view, so the art continues
+// without a seam at the edges. 'mirror' puts mirrored copies either side (good for textures and
+// paintings); 'stretch' smears the outer edge of the art outward (for art with words near the edge).
+// For 'stretch', edges lists where to smear, in points: { x, y, h, right } extends the art to the right
+// of column x (or to the left of it) for rows y..y+h. By default: the image's left and right edges.
+const EDGE = 120;   // more than the widest extra room on either side
+export function wideImg(parent, name, x, y, w, h, cls = '', mode = 'mirror', edges = null) {
+  const wrap = box(parent, x, y, w, h, cls);
+  if (mode !== 'stretch') {
+    for (const dx of [-w, 0, w]) img(wrap, name, dx, 0, w, h, dx ? 'mirror' : '');
+    return wrap;
+  }
+  edges = edges || [{ x: 0, y: 0, h, right: false }, { x: w, y: 0, h, right: true }];
+  const canvases = edges.map(e => el('canvas', wrap, 'abs', pos(e.right ? e.x : e.x - EDGE, e.y, EDGE, e.h)));
+  const i = img(wrap, name, 0, 0, w, h);
+  i.after(...canvases);
+  const paint = () => {
+    const k = i.naturalWidth / w;
+    edges.forEach((e, n) => {
+      const x0 = Math.round(e.x * k), S = Math.round(24 * k);
+      paintEdge(canvases[n], i, e.right ? x0 - S : x0, Math.round(e.y * k), S, Math.round(e.h * k));
+    });
+  };
+  if (i.complete && i.naturalWidth) paint(); else i.addEventListener('load', paint, { once: true });
+  return wrap;
+}
+
+// Averages a strip of the image across each row, softened vertically, into a 1-pixel-wide canvas
+// (so film grain doesn't turn into stripes when it's stretched wide)
+function paintEdge(c, image, sx, sy, S, H, R = 4) {
+  const t = el('canvas', null);
+  t.width = S; t.height = H;
+  const tc = t.getContext('2d', { willReadFrequently: true });
+  tc.drawImage(image, sx, sy, S, H, 0, 0, S, H);
+  const d = tc.getImageData(0, 0, S, H).data;
+  const rows = new Float32Array(H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < S; x++) for (let k = 0; k < 4; k++) rows[y * 4 + k] += d[(y * S + x) * 4 + k] / S;
+  }
+  c.width = 1; c.height = H;
+  const out = new ImageData(1, H);
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.max(0, y - R), y1 = Math.min(H - 1, y + R);
+    for (let k = 0; k < 4; k++) {
+      let sum = 0;
+      for (let yy = y0; yy <= y1; yy++) sum += rows[yy * 4 + k];
+      out.data[y * 4 + k] = sum / (y1 - y0 + 1);
+    }
+  }
+  c.getContext('2d').putImageData(out, 0, 0);
+}
+
 export function img(parent, name, x, y, w, h, cls = '') {
   const i = el('img', parent, `abs ${cls}`, pos(x, y, w, h));
   i.src = M(name);

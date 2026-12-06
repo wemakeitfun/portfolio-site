@@ -1,7 +1,7 @@
 // The original UIKit menus, rebuilt from the game's Interface Builder layouts:
 // splash, the sliding treehouse home (home / story-mode slots / options), chapter map with
 // photo album, level select, cutscenes, loading, pause, level complete, credits, achievements.
-import { el, box, img, label, button, backButton, title, frameAnim, range, fade, M } from './ui.js';
+import { el, box, img, wideImg, label, button, backButton, title, frameAnim, range, fade, M } from './ui.js';
 import { game, savedGame, options, achievements, ACHIEVEMENTS } from './model.js';
 import { touchMode, setTouchMode } from './input.js';
 import * as audio from './audio.js';
@@ -37,6 +37,14 @@ function clear(keepOverlaysOnly = false) {
 }
 export function hideMenus() { clear(); stopMenuMusic(); }
 const anim = (i, names, d) => stops.push(frameAnim(i, names, d));
+// Sliding panels: on a wider view the inactive neighbours would peek in at the sides, so they're
+// hidden once the slide ends (and shown again as soon as one slides back in)
+function setPanelActive(p, active, slideMs) {
+  p.inert = !active;
+  clearTimeout(p.offTimer);
+  if (active) p.classList.remove('panel-off');
+  else p.offTimer = setTimeout(() => { if (p.inert) p.classList.add('panel-off'); }, slideMs);
+}
 const back = (parent, fn, x, y) => { const b = backButton(parent, fn, x, y); b.classList.add('back-btn'); return b; };
 // Move focus into a new screen only for keyboard users (no focus rings after mouse/touch)
 let keyboardUser = false;
@@ -58,7 +66,7 @@ export function stopMenuMusic() { if (menuMusic) { menuMusic.stop(); menuMusic =
 export function showSplash() {
   clear();
   const s = screen('splash');
-  img(s, 'splashBG.jpg', 0, 0, 480, 320);
+  wideImg(s, 'splashBG.jpg', 0, 0, 480, 320);
   const logo = img(s, 'rainLogo.png', 159, 135, 162, 49);
   const tap = label(s, 'TAP TO START', 0, 262, 480, 21, { align: 'center', size: 12, cls: 'pulse' });
   const go = async () => {
@@ -69,7 +77,7 @@ export function showSplash() {
     await fade(logo, 0, 700);
     showMain('home', false);
     const cover = screen('splash-cover', { overlay: true });
-    img(cover, 'splashBG.jpg', 0, 0, 480, 320);
+    wideImg(cover, 'splashBG.jpg', 0, 0, 480, 320);
     await fade(cover, 0, 700);
     cover.remove();
   };
@@ -84,10 +92,16 @@ export function showMain(panel = 'home', animated = false) {
   clear();
   startMenuMusic();
   const s = screen('main');
-  const bg = img(s, 'homeScreenBG.jpg', 0, 0, 960, 960, 'slide');
+  // The home art is cross-shaped (the top and bottom rows only have a left half), so it's extended
+  // outward from every edge a wider view can see
+  const homeEdges = [
+    { x: 0, y: 0, h: 960 }, { x: 960, y: 320, h: 320, right: true },
+    { x: 480, y: 0, h: 320, right: true }, { x: 480, y: 640, h: 320, right: true },
+  ];
+  const bg = wideImg(s, 'homeScreenBG.jpg', 0, 0, 960, 960, 'slide', 'stretch', homeEdges);
   const burst = box(s, -280, 0, 965, 960, 'slide');
   img(burst, 'homeSunburst.png', 0, 0, 965, 960, 'spin');
-  const tree = img(s, 'homeScreenTree.png', 0, 0, 960, 960, 'slide');
+  const tree = wideImg(s, 'homeScreenTree.png', 0, 0, 960, 960, 'slide', 'stretch', homeEdges);
   const cont = box(s, 0, 0, 960, 960, 'slide');
 
   const home = box(cont, 0, 320, 480, 320);
@@ -107,7 +121,7 @@ export function showMain(panel = 'home', animated = false) {
     burst.style.left = `${bx}px`; burst.style.top = `${by}px`;
     s.classList.add('busy');
     setTimeout(() => s.classList.remove('busy'), anim ? 600 : 0);
-    for (const [n, p] of [['home', home], ['slots', slots], ['options', opts]]) p.inert = n !== name;
+    for (const [n, p] of [['home', home], ['slots', slots], ['options', opts]]) setPanelActive(p, n === name, anim ? 600 : 0);
     focusFirst(name === 'home' ? home : name === 'slots' ? slots : opts);
   };
 
@@ -198,8 +212,8 @@ export function showChapterSelect() {
   clear();
   startMenuMusic();
   const s = screen('chapters');
-  const bg = img(s, 'gameMap.jpg', 0, 0, 480, 935);
-  img(s, 'gameMap-TreeLayer.png', 0, 0, 480, 320);
+  const bg = wideImg(s, 'gameMap.jpg', 0, 0, 480, 935);
+  wideImg(s, 'gameMap-TreeLayer.png', 0, 0, 480, 320);
   const win = img(s, 'window-1.png', 391, 5, 55, 54);
   anim(win, range('window-', 1, 7), 1.5);
   const door = img(s, 'entrence-1.png', 355, 268, 95, 52);
@@ -207,7 +221,7 @@ export function showChapterSelect() {
 
   const chapters = box(s, 0, 0, 480, 320, 'slide-x');
   const album = box(s, -480, 0, 480, 320, 'slide-x');
-  album.inert = true;
+  setPanelActive(album, false, 0);
 
   // Pages: chapter 5 at the top (only once unlocked), chapter 1 at the bottom
   const ch5 = savedGame.isChapterUnlocked(5);
@@ -271,7 +285,8 @@ export function showChapterSelect() {
     albumOpen = open;
     album.style.left = open ? '0px' : '-480px';
     chapters.style.left = open ? '480px' : '0px';
-    album.inert = !open; chapters.inert = open;
+    setPanelActive(album, open, 500);
+    setPanelActive(chapters, !open, 500);
     focusFirst(open ? album : chapters);
   }
   back(s, () => { if (albumOpen) toggleAlbum(false); else showMain('slots', false); });
@@ -325,7 +340,7 @@ export function showLevelSelect(ch = game.currentChapter) {
   startMenuMusic();
   game.currentChapter = ch;
   const s = screen('levels');
-  img(s, 'gameMap.jpg', 0, -153.75 * (5 - ch), 480, 935);
+  wideImg(s, 'gameMap.jpg', 0, -153.75 * (5 - ch), 480, 935);
   label(s, game.titleForChapter(ch), 25, 23, 440, 21, { font: 'futura', size: 21 });
   const place = (l, cx, cy) => levelButton(s, cx - 63.5, cy - 26, ch, l);
   if (ch < 5) {
@@ -373,7 +388,7 @@ export function showCutscene(id, then) {
   video.src = `assets/video/${id}.mp4`;
   video.playsInline = true;
   video.muted = !audio.settings.music && !audio.settings.sfx;
-  const loadBG = img(s, 'loadingBG.jpg', 0, 0, 480, 320);
+  const loadBG = wideImg(s, 'loadingBG.jpg', 0, 0, 480, 320);
   const runner = img(s, 'run_1.png', 216, 135, 48, 50);
   anim(runner, range('run_', 1, 13), 0.65);
   const skip = button(s, { x: 415, y: 255, w: 40, h: 40, up: 'btn-skip-up.png', down: 'btn-skip-down.png', aria: 'Skip cutscene', cls: 'icon back-btn' });
@@ -406,9 +421,9 @@ export function showLoading(death) {
   stopMenuMusic();
   const s = screen('loading');
   if (death) {
-    img(s, 'death-loadScreen.jpg', 0, 0, 480, 320);
+    wideImg(s, 'death-loadScreen.jpg', 0, 0, 480, 320);
   } else {
-    img(s, 'loadingBG.jpg', 0, 0, 480, 320);
+    wideImg(s, 'loadingBG.jpg', 0, 0, 480, 320);
     const runner = img(s, 'run_1.png', 216, 130, 48, 50);
     runner.style.opacity = '0';
     fade(runner, 1, 1000);
@@ -499,7 +514,7 @@ const CREDIT_ACHIEVEMENTS = [['mediarain.com', 'RKR_26'], ['frisbienyc.com', 'RK
 
 export function showCredits(onDone) {
   const s = screen('credits', { overlay: true });
-  const bg = img(s, 'credits-bg.jpg', 0, 0, 480, 935);
+  const bg = wideImg(s, 'credits-bg.jpg', 0, 0, 480, 935);
   const holder = box(s, 0, 0, 480, 320, 'credits-frame');
   const frame = el('iframe', holder);
   frame.title = 'Credits';
@@ -541,7 +556,7 @@ export function showCredits(onDone) {
 // ------------------------------------------------------------------ achievements
 export function showAchievements() {
   const s = screen('achievements', { overlay: true });
-  img(s, 'credits-bg.jpg', 0, -300, 480, 935);
+  wideImg(s, 'credits-bg.jpg', 0, -300, 480, 935);
   title(s, 'ACHIEVEMENTS', 25, 23, 220);
   const count = ACHIEVEMENTS.filter(a => achievements.isEarned(a[0])).length;
   label(s, `${count} / ${ACHIEVEMENTS.length}`, 300, 23, 155, 21, { align: 'right', size: 13 });

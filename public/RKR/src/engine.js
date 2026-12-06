@@ -1,8 +1,15 @@
 // A tiny Cocos2d-style engine: nodes, sprites, sprite frames, bitmap-font labels and actions.
 // World coordinates are y-up (like Cocos2d) and measured in iPhone "points" (480x320 screen).
 
-export const WIN_W = 480;
+// The view is always 320 points tall. It is 480 wide on a 3:2 screen (the original iPhone) and
+// widens on wider screens (up to MAX_WIN_W, a modern iPhone in landscape) to show more of the level.
+export const BASE_WIN_W = 480;
+export const MAX_WIN_W = 696;
+export let WIN_W = BASE_WIN_W;
 export const WIN_H = 320;
+export function setViewWidth(w) { WIN_W = w; }
+// Screen insets (camera cutout, rounded corners) in points, kept clear of the HUD and touch controls
+export const safeArea = { left: 0, right: 0 };
 
 // ------------------------------------------------------------------ assets
 export const assets = { images: {}, frames: {}, fonts: {}, json: {} };
