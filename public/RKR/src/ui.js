@@ -93,10 +93,13 @@ function paintEdge(c, image, x0, sy, H, OW, right, k, mode) {
         for (let xx = Math.max(0, x - 2); xx <= Math.min(W - 1, x + 2); xx++) { sum += L[yy * W + xx]; n++; }
       g[y * W + x] = Math.max(-40, Math.min(40, L[y * W + x] - sum / n));
     }
+    // Next to the seam it is an exact mirror of the art, fading into the smear + grain over F
+    const F = 16 * k;
     for (let y = 0; y < H; y++) for (let x = 0; x < OW; x++) {
-      const oi = (y * OW + x) * 4, gv = g[y * W + col[x]];
-      for (let q = 0; q < 3; q++) o[oi + q] = base[y * 4 + q] + gv;
-      o[oi + 3] = base[y * 4 + 3];
+      const oi = (y * OW + x) * 4, si = (y * W + col[x]) * 4, gv = g[y * W + col[x]];
+      const dist = right ? x : OW - 1 - x, a = Math.min(1, dist / F), m = a * a * (3 - 2 * a);
+      for (let q = 0; q < 3; q++) o[oi + q] = (1 - m) * d[si + q] + m * (base[y * 4 + q] + gv);
+      o[oi + 3] = (1 - m) * d[si + 3] + m * base[y * 4 + 3];
     }
   }
   c.getContext('2d').putImageData(out, 0, 0);
