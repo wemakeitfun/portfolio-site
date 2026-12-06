@@ -101,7 +101,7 @@ export function showMain(panel = 'home', animated = false) {
   const bg = wideImg(s, 'homeScreenBG.jpg', 0, 0, 960, 960, 'slide', 'stretch', homeEdges);
   const burst = box(s, -280, 0, 965, 960, 'slide');
   img(burst, 'homeSunburst.png', 0, 0, 965, 960, 'spin');
-  const tree = wideImg(s, 'homeScreenTree.png', 0, 0, 960, 960, 'slide', 'stretch', homeEdges);
+  const tree = wideImg(s, 'homeScreenTree.png', 0, 0, 960, 960, 'slide', 'reflect', homeEdges);
   const cont = box(s, 0, 0, 960, 960, 'slide');
 
   const home = box(cont, 0, 320, 480, 320);

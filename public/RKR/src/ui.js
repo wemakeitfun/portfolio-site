@@ -25,45 +25,78 @@ export function box(parent, x, y, w, h, cls = '') {
 const EDGE = 120;   // more than the widest extra room on either side
 export function wideImg(parent, name, x, y, w, h, cls = '', mode = 'mirror', edges = null) {
   const wrap = box(parent, x, y, w, h, cls);
-  if (mode !== 'stretch') {
+  if (mode === 'mirror') {
     for (const dx of [-w, 0, w]) img(wrap, name, dx, 0, w, h, dx ? 'mirror' : '');
     return wrap;
   }
+  // 'stretch': smooth colour smear plus the image's own film grain (backgrounds)
+  // 'reflect': ping-pong mirror of a strip at the edge (silhouettes like the tree)
   edges = edges || [{ x: 0, y: 0, h, right: false }, { x: w, y: 0, h, right: true }];
-  const canvases = edges.map(e => el('canvas', wrap, 'abs', pos(e.right ? e.x : e.x - EDGE, e.y, EDGE, e.h)));
+  // Each extension overlaps the image by 1 point (and samples from inside that) to hide its outermost column
+  const canvases = edges.map(e => el('canvas', wrap, 'abs', pos(e.right ? e.x - 1 : e.x - EDGE + 1, e.y, EDGE, e.h)));
   const i = img(wrap, name, 0, 0, w, h);
   i.after(...canvases);
   const paint = () => {
     const k = i.naturalWidth / w;
-    edges.forEach((e, n) => {
-      const x0 = Math.round(e.x * k), S = Math.round(24 * k);
-      paintEdge(canvases[n], i, e.right ? x0 - S : x0, Math.round(e.y * k), S, Math.round(e.h * k));
-    });
+    edges.forEach((e, n) => paintEdge(canvases[n], i, Math.round((e.right ? e.x - 1 : e.x + 1) * k), Math.round(e.y * k),
+      Math.round(e.h * k), Math.round(EDGE * k), e.right, k, mode));
   };
   if (i.complete && i.naturalWidth) paint(); else i.addEventListener('load', paint, { once: true });
   return wrap;
 }
-
-// Averages a strip of the image across each row, softened vertically, into a 1-pixel-wide canvas
-// (so film grain doesn't turn into stripes when it's stretched wide)
-function paintEdge(c, image, sx, sy, S, H, R = 4) {
+// Strip x-coordinate for output column d (0 = next to the seam), bouncing inside a strip of width W
+function bounce(d, W) { const m = d % (2 * W); return m < W ? m : 2 * W - 1 - m; }
+function paintEdge(c, image, x0, sy, H, OW, right, k, mode) {
+  const W = Math.round((mode === 'reflect' ? EDGE : 24) * k);
+  const sx = right ? x0 - W : x0;
   const t = el('canvas', null);
-  t.width = S; t.height = H;
+  t.width = W; t.height = H;
   const tc = t.getContext('2d', { willReadFrequently: true });
-  tc.drawImage(image, sx, sy, S, H, 0, 0, S, H);
-  const d = tc.getImageData(0, 0, S, H).data;
-  const rows = new Float32Array(H * 4);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < S; x++) for (let k = 0; k < 4; k++) rows[y * 4 + k] += d[(y * S + x) * 4 + k] / S;
+  tc.drawImage(image, sx, sy, W, H, 0, 0, W, H);
+  const d = tc.getImageData(0, 0, W, H).data;
+  c.width = OW; c.height = H;
+  const out = new ImageData(OW, H), o = out.data;
+  // strip column (0 = at the seam) for each output column
+  const col = new Int32Array(OW);
+  for (let x = 0; x < OW; x++) {
+    const dist = right ? x : OW - 1 - x;
+    const b = bounce(dist, W);
+    col[x] = right ? W - 1 - b : b;
   }
-  c.width = 1; c.height = H;
-  const out = new ImageData(1, H);
-  for (let y = 0; y < H; y++) {
-    const y0 = Math.max(0, y - R), y1 = Math.min(H - 1, y + R);
-    for (let k = 0; k < 4; k++) {
-      let sum = 0;
-      for (let yy = y0; yy <= y1; yy++) sum += rows[yy * 4 + k];
-      out.data[y * 4 + k] = sum / (y1 - y0 + 1);
+  if (mode === 'reflect') {
+    for (let y = 0; y < H; y++) for (let x = 0; x < OW; x++) {
+      const si = (y * W + col[x]) * 4, oi = (y * OW + x) * 4;
+      for (let q = 0; q < 4; q++) o[oi + q] = d[si + q];
+    }
+  } else {
+    // low-frequency colour: strip row average, blurred vertically
+    const R = Math.round(4 * k);
+    const rows = new Float32Array(H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+      for (let q = 0; q < 4; q++) rows[y * 4 + q] += d[(y * W + x) * 4 + q] / W;
+    const base = new Float32Array(H * 4);
+    for (let y = 0; y < H; y++) {
+      const y0 = Math.max(0, y - R), y1 = Math.min(H - 1, y + R);
+      for (let q = 0; q < 4; q++) {
+        let sum = 0;
+        for (let yy = y0; yy <= y1; yy++) sum += rows[yy * 4 + q];
+        base[y * 4 + q] = sum / (y1 - y0 + 1);
+      }
+    }
+    // high-frequency grain: each strip pixel minus its 5x5 neighbourhood average (luma only, so no colour noise)
+    const L = new Float32Array(W * H);
+    for (let p = 0; p < W * H; p++) L[p] = 0.299 * d[p * 4] + 0.587 * d[p * 4 + 1] + 0.114 * d[p * 4 + 2];
+    const g = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let sum = 0, n = 0;
+      for (let yy = Math.max(0, y - 2); yy <= Math.min(H - 1, y + 2); yy++)
+        for (let xx = Math.max(0, x - 2); xx <= Math.min(W - 1, x + 2); xx++) { sum += L[yy * W + xx]; n++; }
+      g[y * W + x] = Math.max(-40, Math.min(40, L[y * W + x] - sum / n));
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < OW; x++) {
+      const oi = (y * OW + x) * 4, gv = g[y * W + col[x]];
+      for (let q = 0; q < 3; q++) o[oi + q] = base[y * 4 + q] + gv;
+      o[oi + 3] = base[y * 4 + 3];
     }
   }
   c.getContext('2d').putImageData(out, 0, 0);
