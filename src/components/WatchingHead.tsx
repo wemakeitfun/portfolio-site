@@ -3,14 +3,14 @@
 import { useEffect, useRef } from "react";
 
 const BASE = "/about/head";
-const ROWS = 7; // looking up → level → looking down
-const COLS = 41; // looking left → straight → looking right
+const ROWS = 11; // looking up → level → looking down
+const COLS = 35; // looking left → straight → looking right
 const FACES = 5; // click reactions
-const CENTER = `${BASE}/r3_c20.webp`;
+const CENTER = `${BASE}/r5_c17.webp`;
 
 /**
  * Adam's floating head, built from AI-generated video sweeps. It turns to
- * follow the cursor anywhere on the page by showing the nearest of 287
+ * follow the cursor anywhere on the page by showing the nearest of 385
  * pre-rendered frames (never a blend of two, which ghosts). Clicking it swaps
  * in a random expression for about a second. Left alone, it glances around on
  * its own. The plain <img> of the straight-on frame is what renders on the
@@ -35,7 +35,8 @@ export default function WatchingHead() {
     const W = canvas.width;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // Middle row first, then outward, so he tracks before everything has loaded.
+    // Rows load interleaved (centre, both extremes, then the gaps between), so the
+    // whole up/down range works early instead of filling in from the middle.
     const load = (src: string) => {
       const i = new Image();
       i.decoding = "async";
@@ -44,9 +45,17 @@ export default function WatchingHead() {
     };
     const rows: HTMLImageElement[][] = Array.from({ length: ROWS }, () => new Array(COLS));
     const mid = (ROWS - 1) / 2;
-    [...Array(ROWS).keys()]
-      .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))
-      .forEach((r) => {
+    const order: number[] = [];
+    const visit = (lo: number, hi: number) => {
+      if (lo > hi) return;
+      const m = Math.round((lo + hi) / 2);
+      order.push(m);
+      visit(lo, m - 1);
+      visit(m + 1, hi);
+    };
+    order.push(Math.round(mid), 0, ROWS - 1);
+    visit(1, ROWS - 2);
+    [...new Set(order)].forEach((r) => {
         for (let c = 0; c < COLS; c++) rows[r][c] = load(`${BASE}/r${r}_c${c}.webp`);
       });
     const faces = Array.from({ length: FACES }, (_, i) => load(`${BASE}/x${i}.webp`));
@@ -69,9 +78,9 @@ export default function WatchingHead() {
       last = performance.now();
     };
     // Snap to the nearest frame, with a little stickiness so it doesn't flicker on a boundary.
-    const near = (v: number, cur: number, n: number) => {
+    const near = (v: number, cur: number, n: number, stick: number) => {
       const p = ((v + 1) / 2) * n;
-      if (cur >= 0 && Math.abs(p - cur) < 0.62) return cur;
+      if (cur >= 0 && Math.abs(p - cur) < stick) return cur;
       return Math.max(0, Math.min(n, Math.round(p)));
     };
 
@@ -111,11 +120,14 @@ export default function WatchingHead() {
       x += (tx - x) * 0.1;
       y += (ty - y) * 0.1;
 
-      ci = near(x, ci, COLS - 1);
-      ri = near(y, ri, ROWS - 1);
+      ci = near(x, ci, COLS - 1, 0.6);
+      ri = near(y, ri, ROWS - 1, 0.52);
+      // nearest row that has loaded
       let r = ri;
-      const m = Math.round(mid);
-      while (!ok(rows[r][ci]) && r !== m) r += r < m ? 1 : -1;
+      for (let d = 1; !ok(rows[r][ci]) && d < ROWS; d++) {
+        if (ri - d >= 0 && ok(rows[ri - d][ci])) { r = ri - d; break; }
+        if (ri + d < ROWS && ok(rows[ri + d][ci])) { r = ri + d; break; }
+      }
       const img = face && now < faceUntil && ok(face) ? face : rows[r][ci];
 
       const key = `${img.src}|${ok(img)}`;
@@ -128,7 +140,11 @@ export default function WatchingHead() {
 
       if (!reduce) {
         const bob = Math.sin(now / 900) * 6;
-        canvas.style.transform = `translate(${x * 12}px, ${y * 8 + bob}px) rotate(${x * 1.2}deg)`;
+        const rx = y - (-1 + (2 * r) / (ROWS - 1));
+        const cx = x - (-1 + (2 * ci) / (COLS - 1));
+        canvas.style.transform =
+          `perspective(1200px) translate(${x * 12}px, ${y * 8 + rx * 40 + bob}px) ` +
+          `rotateX(${-rx * 22}deg) rotateY(${cx * 18}deg) rotate(${x * 1.2}deg)`;
         shadow.style.transform = `translateX(${-x * 10}px) scale(${1 - bob * 0.012})`;
       }
       raf = requestAnimationFrame(tick);
