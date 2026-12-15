@@ -4,6 +4,7 @@ import ProjectGallery from "@/components/ProjectGallery";
 import Timeline from "@/components/Timeline";
 import TreatmentSmear from "@/components/TreatmentSmear";
 import RevealHeading from "@/components/RevealHeading";
+import WatchingHead from "@/components/WatchingHead";
 import { getAboutPage, type ContentBlockKey } from "@/lib/about";
 import { aboutJsonLd, pageMetadata, trimDescription } from "@/lib/seo";
 import JsonLd from "@/components/JsonLd";
@@ -88,17 +89,20 @@ export default async function AboutPage() {
       <JsonLd data={aboutJsonLd()} />
       <TreatmentSmear images={ABOUT_TREATMENT_IMAGES} alt="About Me" />
 
-      <section className="px-page pt-(--space-2) pb-(--space-2)">
-        <p className="font-mono text-xs uppercase tracking-widest text-accent mb-4">
-          {about.eyebrow}
-        </p>
-        <RevealHeading
-          as="h1"
-          className="font-display text-[12vw] md:text-[6vw] leading-[0.95] tracking-tight max-w-5xl whitespace-pre-line"
-        >
-          {about.headline}
-        </RevealHeading>
-        {about.intro && <p className="mt-8 max-w-xl text-fg-muted">{about.intro}</p>}
+      <section className="px-page pt-(--space-2) pb-(--space-2) grid md:grid-cols-2 items-center gap-12 md:gap-8">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-widest text-accent mb-4">
+            {about.eyebrow}
+          </p>
+          <RevealHeading
+            as="h1"
+            className="font-display text-[12vw] md:text-[6vw] leading-[0.95] tracking-tight max-w-5xl whitespace-pre-line"
+          >
+            {about.headline}
+          </RevealHeading>
+          {about.intro && <p className="mt-8 max-w-xl text-fg-muted">{about.intro}</p>}
+        </div>
+        <WatchingHead />
       </section>
 
       {ordered.map(({ key, node }, i) => (
