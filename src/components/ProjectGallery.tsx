@@ -3,6 +3,8 @@ import type { MediaSection } from "@/lib/portfolio";
 import ProjectMedia from "./ProjectMedia";
 import MediaSlideshow from "./MediaSlideshow";
 import Reveal from "./Reveal";
+import EmbedFrame from "./EmbedFrame";
+import { parseEmbed } from "@/lib/embeds";
 import DeckRack, { type DeckItem } from "./deck-rack/DeckRack";
 import MojoCarousel from "./mojo-carousel/MojoCarousel";
 import RecordStorePlayer from "./record-store/RecordStorePlayer";
@@ -47,7 +49,9 @@ export default function ProjectGallery({
     .filter((s) => (!isDecks(s) || s.id === firstDecksId) && (!isMojo(s) || s.id === firstMojoId))
     .map((s) => (isDecks(s) ? s : { ...s, media: s.media.filter((m) => m.id !== coverId) }))
     .filter((s) =>
-      s.type === "text"
+      s.type === "embed"
+        ? s.text_blocks.some((t) => parseEmbed(t.body))
+        : s.type === "text"
         ? s.text_blocks.length > 0
         : isMojo(s) || (isDecks(s) ? decks.length > 0 : s.media.length > 0),
     );
@@ -66,6 +70,36 @@ export default function ProjectGallery({
             {section.label}
           </p>
         );
+
+        if (section.type === "embed") {
+          return (
+            <section key={section.id} className={`px-page-capped ${pad}`}>
+              {label}
+              <div
+                style={{ maxWidth: `${section.width_percent}%` }}
+                className={`mx-auto grid grid-cols-1 gap-(--space-1) ${galleryColsClass(section.columns)}`}
+              >
+                {section.text_blocks.map((t, k) => {
+                  const embed = parseEmbed(t.body);
+                  if (!embed) return null;
+                  return (
+                    <Reveal key={t.id} delay={(k % section.columns) * 80}>
+                      <EmbedFrame
+                        embed={embed}
+                        title={t.label || `${title ?? "Project"} — ${embed.provider} embed ${k + 1}`}
+                      />
+                      {t.label && (
+                        <p className="mt-3 font-mono text-xs uppercase tracking-widest text-fg-muted">
+                          {t.label}
+                        </p>
+                      )}
+                    </Reveal>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        }
 
         if (section.type === "text") {
           return (

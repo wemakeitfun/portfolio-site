@@ -12,7 +12,7 @@ export type GalleryStyle = "grid" | "slideshow" | "decks" | "mojo" | "record-sto
 export type SectionWidth = 25 | 50 | 75 | 100;
 export type GalleryColumns = 1 | 2 | 3 | 4 | 5 | 6;
 /** "media" is the original image/video gallery; "text" is a row of label+body cards. */
-export type SectionKind = "media" | "text";
+export type SectionKind = "media" | "text" | "embed";
 
 export type ProjectRow = {
   id: string;

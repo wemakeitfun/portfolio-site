@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import VideoPlaybackControl from "../VideoPlaybackControl";
+import { parseEmbed, SUPPORTED_EMBEDS } from "@/lib/embeds";
 import {
   MEDIA_BUCKET,
   mediaUrl,
@@ -341,6 +342,22 @@ export default function ProjectForm({
       if (!slug || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
         throw new Error("The URL slug can only use lowercase letters, numbers and dashes.");
       }
+
+      // An embed that can't be played would silently vanish from the page, so stop and say which one.
+      const orderedSections = [...sections].sort((a, b) => a.sort_order - b.sort_order);
+      orderedSections.forEach((s, si) => {
+        if (s.type !== "embed") return;
+        textBlocks
+          .filter((t) => t.sectionId === s.id)
+          .sort((a, b) => a.sort_order - b.sort_order)
+          .forEach((t, ti) => {
+            if (!parseEmbed(t.body)) {
+              throw new Error(
+                `Section ${si + 1}, embed ${ti + 1} isn't a link I can embed (${SUPPORTED_EMBEDS}). Fix or remove it, then save again.`,
+              );
+            }
+          });
+      });
 
       const row = {
         slug,
@@ -931,6 +948,7 @@ export default function ProjectForm({
                   >
                     <option value="media">Media (images &amp; video)</option>
                     <option value="text">Text blocks (cards)</option>
+                    <option value="embed">Embeds (YouTube, Vimeo, Spotify…)</option>
                   </select>
                 </label>
                 {sec.type === "media" && (
@@ -949,7 +967,7 @@ export default function ProjectForm({
                     </select>
                   </label>
                 )}
-                {(sec.type === "text" || sec.style === "grid") && (
+                {(sec.type !== "media" || sec.style === "grid") && (
                   <label className="space-y-2">
                     <span className={labelCls}>Columns</span>
                     <select
@@ -1012,6 +1030,14 @@ export default function ProjectForm({
                 </p>
               )}
 
+              {sec.type === "embed" && (
+                <p className="rounded-md border border-dashed border-border p-4 text-xs leading-relaxed text-fg-muted">
+                  Paste a link (or the site&apos;s embed code) for each player: {SUPPORTED_EMBEDS}. The
+                  page rebuilds a safe player from it, so the link is all that&apos;s needed. Columns
+                  sets how many sit side by side; the optional caption shows under each one.
+                </p>
+              )}
+
               <label className="block space-y-2">
                 <span className={labelCls}>Heading</span>
                 <input
@@ -1022,13 +1048,13 @@ export default function ProjectForm({
                 />
               </label>
 
-              {sec.type === "text" ? (
+              {sec.type === "text" || sec.type === "embed" ? (
                 <div className="space-y-4">
                   {textBlocks
                     .filter((t) => t.sectionId === sec.id)
                     .sort((a, b) => a.sort_order - b.sort_order).length === 0 && (
                     <p className="rounded-md border border-dashed border-border p-4 text-center text-xs text-fg-muted">
-                      No text blocks yet.
+                      {sec.type === "embed" ? "No embeds yet." : "No text blocks yet."}
                     </p>
                   )}
                   <ul className="grid gap-4 sm:grid-cols-2">
@@ -1040,16 +1066,45 @@ export default function ProjectForm({
                           <input
                             value={t.label}
                             onChange={(e) => updateTextBlock(t.id, { label: e.target.value })}
-                            placeholder="Eyebrow label — e.g. The Challenge"
+                            placeholder={
+                              sec.type === "embed"
+                                ? "Caption (optional) — also the player's accessible name"
+                                : "Eyebrow label — e.g. The Challenge"
+                            }
                             className={inputCls}
                           />
-                          <textarea
-                            rows={5}
-                            value={t.body}
-                            onChange={(e) => updateTextBlock(t.id, { body: e.target.value })}
-                            placeholder="Body copy"
-                            className={inputCls}
-                          />
+                          {sec.type === "embed" ? (
+                            <div className="space-y-1.5">
+                              <input
+                                value={t.body}
+                                onChange={(e) => updateTextBlock(t.id, { body: e.target.value })}
+                                placeholder="Paste a link or embed code"
+                                spellCheck={false}
+                                className={inputCls}
+                              />
+                              {(() => {
+                                const found = t.body.trim() ? parseEmbed(t.body) : null;
+                                if (!t.body.trim()) return null;
+                                return found ? (
+                                  <p className="font-mono text-[11px] uppercase tracking-widest text-accent">
+                                    ✓ {found.provider}
+                                  </p>
+                                ) : (
+                                  <p className="text-xs text-red-400">
+                                    Not a link I can embed. Supported: {SUPPORTED_EMBEDS}.
+                                  </p>
+                                );
+                              })()}
+                            </div>
+                          ) : (
+                            <textarea
+                              rows={5}
+                              value={t.body}
+                              onChange={(e) => updateTextBlock(t.id, { body: e.target.value })}
+                              placeholder="Body copy"
+                              className={inputCls}
+                            />
+                          )}
                           <div className="flex items-center justify-between gap-2">
                             <span className="flex items-center gap-3">
                               <button
@@ -1085,7 +1140,7 @@ export default function ProjectForm({
                     onClick={() => addTextBlock(sec.id)}
                     className="w-full rounded-md border border-dashed border-border py-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent"
                   >
-                    + Add text block
+                    {sec.type === "embed" ? "+ Add embed" : "+ Add text block"}
                   </button>
                 </div>
               ) : (
