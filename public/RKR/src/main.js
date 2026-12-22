@@ -25,6 +25,8 @@ const isPublicBuild = !!document.querySelector('meta[name="rkr-public"]');
 // Local testing: ?view=696 forces a view width (and drops the desktop iPhone frame so it can show)
 const forcedWidth = isPublicBuild ? 0 : Number(new URLSearchParams(location.search).get('view')) || 0;
 if (forcedWidth) document.documentElement.classList.add('no-frame');
+// The drawn iPhone 18 Pro: its screen shape, and the room its Dynamic Island and corners need (points)
+const FRAME_WIN_W = 692, FRAME_INSET = 44;
 const insetProbe = document.createElement('div');
 insetProbe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;' +
   'padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)';
@@ -32,7 +34,7 @@ document.body.appendChild(insetProbe);
 
 function viewWidthForWindow() {
   if (forcedWidth) return Math.max(BASE_WIN_W, Math.min(MAX_WIN_W, forcedWidth));
-  if (framedQuery.matches) return BASE_WIN_W;
+  if (framedQuery.matches) return FRAME_WIN_W;
   const w = WIN_H * innerWidth / Math.max(1, innerHeight);
   return Math.max(BASE_WIN_W, Math.min(MAX_WIN_W, Math.round(w / 2) * 2));
 }
@@ -51,6 +53,7 @@ function fitView() {
   const cs = getComputedStyle(insetProbe);
   safeArea.left = Math.max(0, parseFloat(cs.paddingLeft) - r.left) / k;
   safeArea.right = Math.max(0, parseFloat(cs.paddingRight) - (innerWidth - r.right)) / k;
+  if (framedQuery.matches && !forcedWidth) safeArea.left = safeArea.right = FRAME_INSET;
   // The 480x320 menu layer is scaled to the stage height and centered
   uiRoot.style.setProperty('--k', String(k));
   uiRoot.style.left = `${(r.width - BASE_WIN_W * k) / 2}px`;
@@ -206,8 +209,8 @@ onKeyDown(code => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
-// The drawn iPhone's home button pauses (and resumes) the game
-document.getElementById('home-button').addEventListener('click', () => {
+// The drawn iPhone's Dynamic Island pauses (and resumes) the game
+document.getElementById('island').addEventListener('click', () => {
   if (!scene) return;
   if (!paused) pause();
   else if (menus.isPauseOpen()) resume();
