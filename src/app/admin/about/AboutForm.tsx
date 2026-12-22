@@ -37,7 +37,7 @@ const smallBtn =
 const CONTENT_BLOCK_LABELS: Record<ContentBlockKey, string> = {
   marquee: "Scrolling marquee",
   principles: "How we work",
-  awards: "Awards",
+  awards: "Awards & Recognition",
   press: "Coverage & interviews",
   timeline: "Timeline",
   sections: "Sections",
@@ -733,7 +733,7 @@ export default function AboutForm({
       <section className="space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="font-display text-3xl tracking-wide">Awards</h2>
+            <h2 className="font-display text-3xl tracking-wide">Awards &amp; Recognition</h2>
             <p className="mt-1 text-sm text-fg-muted">
               The page groups these by year and show, so the order here only matters for ties. Use &quot;How
               many&quot; for totals like 9 Gold. Results of Judge or Speaker are listed separately. A link can be

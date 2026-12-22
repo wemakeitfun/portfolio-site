@@ -67,7 +67,7 @@ export default async function AboutPage() {
   if (about.show_awards && about.awards.length > 0) {
     blocks.awards = (
       <section className="px-page py-(--space-3)">
-        <h2 className="font-mono text-xs uppercase tracking-widest text-fg-muted mb-8">Awards</h2>
+        <h2 className="font-mono text-xs uppercase tracking-widest text-fg-muted mb-8">Awards &amp; Recognition</h2>
         <AwardLogos />
         <Awards awards={about.awards} />
       </section>

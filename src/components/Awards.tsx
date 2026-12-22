@@ -37,9 +37,13 @@ const countOf = (a: Award) => Math.max(1, parseInt(a.count ?? "", 10) || 1);
 
 /** Rows shown before "Show all". */
 const FIRST = 8;
+const FIRST_SERVICE = 3;
 
 /** Only links to this site or to https pages are followed. */
 const safeLink = (link: string) => (/^(\/(?!\/)|https:\/\/)/.test(link) ? link : null);
+
+const moreClass =
+  "mt-8 rounded-full border border-border px-6 py-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent hover:text-accent";
 
 type Group = { key: string; year: string; show: string; items: Award[] };
 
@@ -133,6 +137,7 @@ function Row({ g }: { g: Group }) {
 
 export default function Awards({ awards }: { awards: Award[] }) {
   const [all, setAll] = useState(false);
+  const [allService, setAllService] = useState(false);
   const groups = group(awards.filter((a) => !isService(a)));
   const service = awards.filter(isService).sort(newestFirst);
 
@@ -152,36 +157,37 @@ export default function Awards({ awards }: { awards: Award[] }) {
           type="button"
           onClick={() => setAll((v) => !v)}
           aria-expanded={all}
-          className="mt-8 rounded-full border border-border px-6 py-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent hover:text-accent"
+          className={moreClass}
         >
           {all ? "Show fewer" : `Show all ${groups.length - FIRST} more`}
         </button>
       )}
 
       {service.length > 0 && (
-        <details className="group mt-16">
-          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 font-mono text-xs uppercase tracking-widest text-fg-muted transition-colors hover:text-accent [&::-webkit-details-marker]:hidden">
-            <span>Judging &amp; speaking</span>
-            <span aria-hidden>
-              <span className="group-open:hidden">+</span>
-              <span className="hidden group-open:inline">−</span>
-            </span>
-          </summary>
+        <div className="mt-16">
+          <h3 className="font-mono text-xs uppercase tracking-widest text-fg-muted">Judging &amp; speaking</h3>
           <ul className="mt-6 border-b border-border">
             {service.map((a, i) => (
-              <li key={i} className="flex items-baseline gap-4 border-t border-border py-3 md:gap-8">
-                <span className="w-12 shrink-0 font-mono text-xs text-fg-muted md:w-20">{a.year}</span>
-                <span className="flex-1">
-                  {a.show}
-                  {a.work && <span className="block text-sm text-fg-muted">{a.work}</span>}
-                </span>
-                <span className="shrink-0 font-mono text-xs uppercase tracking-widest text-fg-muted">
-                  {a.level}
-                </span>
+              <li key={i} hidden={!allService && i >= FIRST_SERVICE} className="border-t border-border">
+                <div className="flex items-baseline gap-4 py-3 md:gap-8">
+                  <span className="w-12 shrink-0 font-mono text-xs text-fg-muted md:w-20">{a.year}</span>
+                  <span className="flex-1">
+                    {a.show}
+                    {a.work && <span className="block text-sm text-fg-muted">{a.work}</span>}
+                  </span>
+                  <span className="shrink-0 font-mono text-xs uppercase tracking-widest text-fg-muted">
+                    {a.level}
+                  </span>
+                </div>
               </li>
             ))}
           </ul>
-        </details>
+          {service.length > FIRST_SERVICE && (
+            <button type="button" onClick={() => setAllService((v) => !v)} aria-expanded={allService} className={moreClass}>
+              {allService ? "Show fewer" : `Show all ${service.length - FIRST_SERVICE} more`}
+            </button>
+          )}
+        </div>
       )}
     </>
   );
