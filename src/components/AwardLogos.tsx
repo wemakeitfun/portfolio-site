@@ -16,6 +16,7 @@ const LOGOS = [
   { file: "american-advertising-awards", name: "American Advertising Awards", w: 239, h: 151 },
   { file: "epica", name: "Epica Awards", w: 173, h: 208 },
   { file: "cresta", name: "Cresta Awards", w: 271, h: 133 },
+  { file: "gerety", name: "Gerety Awards", w: 295, h: 122 },
   { file: "creativepool", name: "Creativepool", w: 380, h: 86 },
   { file: "fwa", name: "FWA", w: 380, h: 88 },
 ];
