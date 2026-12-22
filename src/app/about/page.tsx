@@ -3,6 +3,7 @@ import Marquee from "@/components/Marquee";
 import ProjectGallery from "@/components/ProjectGallery";
 import Timeline from "@/components/Timeline";
 import Awards from "@/components/Awards";
+import Press from "@/components/Press";
 import AwardLogos from "@/components/AwardLogos";
 import TreatmentSmear from "@/components/TreatmentSmear";
 import RevealHeading from "@/components/RevealHeading";
@@ -69,6 +70,17 @@ export default async function AboutPage() {
         <h2 className="font-mono text-xs uppercase tracking-widest text-fg-muted mb-8">Awards</h2>
         <AwardLogos />
         <Awards awards={about.awards} />
+      </section>
+    );
+  }
+
+  if (about.show_press && about.press.length > 0) {
+    blocks.press = (
+      <section className="px-page py-(--space-3)">
+        <h2 className="font-mono text-xs uppercase tracking-widest text-fg-muted mb-8">
+          Coverage &amp; interviews
+        </h2>
+        <Press items={about.press} />
       </section>
     );
   }

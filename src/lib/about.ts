@@ -15,13 +15,23 @@ export type Award = {
   link: string;
 };
 
+/** One article, interview, or podcast. `kind` is the small label, e.g. "Podcast". */
+export type PressItem = {
+  year: string;
+  outlet: string;
+  title: string;
+  kind: string;
+  link: string;
+};
+
 /** The flexible content blocks below the headline, in the order they render. */
-export type ContentBlockKey = "marquee" | "principles" | "awards" | "timeline" | "sections";
+export type ContentBlockKey = "marquee" | "principles" | "awards" | "timeline" | "press" | "sections";
 export const DEFAULT_CONTENT_ORDER: ContentBlockKey[] = [
   "marquee",
   "principles",
   "awards",
   "timeline",
+  "press",
   "sections",
 ];
 
@@ -55,11 +65,13 @@ export type AboutContent = {
   principles: Principle[];
   timeline: TimelineEntry[];
   awards: Award[];
+  press: PressItem[];
   sections: AboutMediaSection[];
   show_marquee: boolean;
   show_principles: boolean;
   show_timeline: boolean;
   show_awards: boolean;
+  show_press: boolean;
   content_order: ContentBlockKey[];
 };
 
@@ -78,11 +90,13 @@ const FALLBACK: AboutContent = {
   principles: [],
   timeline: [],
   awards: [],
+  press: [],
   sections: [],
   show_marquee: true,
   show_principles: true,
   show_timeline: true,
   show_awards: true,
+  show_press: true,
   content_order: DEFAULT_CONTENT_ORDER,
 };
 
@@ -149,11 +163,13 @@ export async function getAboutPage(): Promise<AboutContent> {
     principles: (data.principles ?? []) as Principle[],
     timeline: (data.timeline ?? []) as TimelineEntry[],
     awards: (data.awards ?? []) as Award[],
+    press: (data.press ?? []) as PressItem[],
     sections,
     show_marquee: data.show_marquee ?? true,
     show_principles: data.show_principles ?? true,
     show_timeline: data.show_timeline ?? true,
     show_awards: data.show_awards ?? true,
+    show_press: data.show_press ?? true,
     content_order: normalizeContentOrder(data.content_order),
   };
 }

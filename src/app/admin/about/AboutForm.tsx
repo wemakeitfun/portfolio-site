@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { DEFAULT_CONTENT_ORDER, type AboutContent, type ContentBlockKey, type Principle, type TimelineEntry, type Award } from "@/lib/about";
+import { DEFAULT_CONTENT_ORDER, type AboutContent, type ContentBlockKey, type Principle, type TimelineEntry, type Award, type PressItem } from "@/lib/about";
 import {
   MEDIA_BUCKET,
   mediaUrl,
@@ -38,6 +38,7 @@ const CONTENT_BLOCK_LABELS: Record<ContentBlockKey, string> = {
   marquee: "Scrolling marquee",
   principles: "How we work",
   awards: "Awards",
+  press: "Coverage & interviews",
   timeline: "Timeline",
   sections: "Sections",
 };
@@ -133,6 +134,8 @@ export default function AboutForm({
   const [showTimeline, setShowTimeline] = useState(initial.show_timeline);
   const [awards, setAwards] = useState<Award[]>(initial.awards);
   const [showAwards, setShowAwards] = useState(initial.show_awards);
+  const [press, setPress] = useState<PressItem[]>(initial.press);
+  const [showPress, setShowPress] = useState(initial.show_press);
   const [contentOrder, setContentOrder] = useState<ContentBlockKey[]>(
     initial.content_order.length ? initial.content_order : DEFAULT_CONTENT_ORDER,
   );
@@ -408,6 +411,8 @@ export default function AboutForm({
           show_timeline: showTimeline,
           awards: awards.filter((a) => a.show.trim() || a.work.trim()),
           show_awards: showAwards,
+          press: press.filter((p) => p.outlet.trim() || p.title.trim()),
+          show_press: showPress,
           content_order: contentOrder,
         })
         .eq("id", true);
@@ -813,6 +818,95 @@ export default function AboutForm({
           className="w-full rounded-md border border-dashed border-border py-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent"
         >
           Add award (goes to the top)
+        </button>
+      </section>
+
+      {/* ---- Coverage & interviews ---- */}
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="font-display text-3xl tracking-wide">Coverage &amp; interviews</h2>
+            <p className="mt-1 text-sm text-fg-muted">
+              The first 8 here show right away and the rest sit behind &quot;Show all&quot;, so keep your best at the
+              top. The page sorts them newest first. Links need the full https:// address.
+            </p>
+          </div>
+          <label className="flex cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              checked={showPress}
+              onChange={(e) => setShowPress(e.target.checked)}
+              className="h-4 w-4 accent-[#d7ff3f]"
+            />
+            <span className={labelCls}>Show on page</span>
+          </label>
+        </div>
+
+        <ul className="space-y-4">
+          {press.map((a, i) => (
+            <li key={i} className="space-y-3 rounded-md border border-border p-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    ["year", "Year"],
+                    ["outlet", "Outlet — e.g. Digiday"],
+                    ["kind", "Type — e.g. Podcast"],
+                    ["title", "Title"],
+                    ["link", "Link"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <input
+                    key={field}
+                    aria-label={label}
+                    placeholder={label}
+                    value={a[field] ?? ""}
+                    onChange={(e) =>
+                      setPress((prev) => prev.map((x, j) => (j === i ? { ...x, [field]: e.target.value } : x)))
+                    }
+                    className={inputCls}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPress((prev) => moved(prev, i, i - 1))}
+                  disabled={i === 0}
+                  className={smallBtn}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPress((prev) => moved(prev, i, i + 1))}
+                  disabled={i === press.length - 1}
+                  className={smallBtn}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPress((prev) => prev.filter((_, j) => j !== i))}
+                  className={`${smallBtn} hover:!text-red-400`}
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <button
+          type="button"
+          onClick={() =>
+            setPress((prev) => [
+              { year: "", outlet: "", title: "", kind: "", link: "" },
+              ...prev,
+            ])
+          }
+          className="w-full rounded-md border border-dashed border-border py-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent"
+        >
+          Add item (goes to the top)
         </button>
       </section>
 

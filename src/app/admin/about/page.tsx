@@ -20,11 +20,13 @@ export default async function AdminAboutPage() {
     principles: data?.principles ?? [],
     timeline: data?.timeline ?? [],
     awards: data?.awards ?? [],
+    press: data?.press ?? [],
     sections: [], // AboutForm builds its own section+media state from the two arrays below
     show_marquee: data?.show_marquee ?? true,
     show_principles: data?.show_principles ?? true,
     show_timeline: data?.show_timeline ?? true,
     show_awards: data?.show_awards ?? true,
+    show_press: data?.show_press ?? true,
     content_order: normalizeContentOrder(data?.content_order),
   };
 
