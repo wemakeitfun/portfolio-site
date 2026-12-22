@@ -4,15 +4,40 @@ import type { MediaSection } from "./portfolio";
 
 export type Principle = { title: string; detail: string };
 export type TimelineEntry = { year: string; label: string; detail: string };
+export type Award = {
+  year: string;
+  show: string;
+  level: string;
+  /** How many were won, for entries that record a total ("9" Gold). Blank means one. */
+  count?: string;
+  category: string;
+  work: string;
+  link: string;
+};
 
-/** The four flexible content blocks below the headline, in the order they render. */
-export type ContentBlockKey = "marquee" | "principles" | "timeline" | "sections";
+/** The flexible content blocks below the headline, in the order they render. */
+export type ContentBlockKey = "marquee" | "principles" | "awards" | "timeline" | "sections";
 export const DEFAULT_CONTENT_ORDER: ContentBlockKey[] = [
   "marquee",
   "principles",
+  "awards",
   "timeline",
   "sections",
 ];
+
+/**
+ * A stored order can predate a block type. Unknown keys are dropped, and a missing one is
+ * slotted in just before whatever follows it by default, rather than tacked on the end.
+ */
+export function normalizeContentOrder(stored: string[] | null | undefined): ContentBlockKey[] {
+  const order = ((stored ?? []) as ContentBlockKey[]).filter((k) => DEFAULT_CONTENT_ORDER.includes(k));
+  DEFAULT_CONTENT_ORDER.forEach((key, i) => {
+    if (order.includes(key)) return;
+    const next = DEFAULT_CONTENT_ORDER.slice(i + 1).find((k) => order.includes(k));
+    order.splice(next ? order.indexOf(next) : order.length, 0, key);
+  });
+  return order;
+}
 
 /**
  * One of the About page's flexible image/video sections, media included.
@@ -29,10 +54,12 @@ export type AboutContent = {
   marquee_items: string[];
   principles: Principle[];
   timeline: TimelineEntry[];
+  awards: Award[];
   sections: AboutMediaSection[];
   show_marquee: boolean;
   show_principles: boolean;
   show_timeline: boolean;
+  show_awards: boolean;
   content_order: ContentBlockKey[];
 };
 
@@ -50,10 +77,12 @@ const FALLBACK: AboutContent = {
   marquee_items: [],
   principles: [],
   timeline: [],
+  awards: [],
   sections: [],
   show_marquee: true,
   show_principles: true,
   show_timeline: true,
+  show_awards: true,
   content_order: DEFAULT_CONTENT_ORDER,
 };
 
@@ -112,15 +141,6 @@ export async function getAboutPage(): Promise<AboutContent> {
       .sort((a, b) => a.sort_order - b.sort_order),
   }));
 
-  // Defensive against a stored order that's missing a key (e.g. an older row
-  // saved before a block type existed) — append anything missing at the end
-  // rather than silently dropping that block from the page.
-  const storedOrder = (data.content_order ?? []) as ContentBlockKey[];
-  const contentOrder = [
-    ...storedOrder.filter((k) => DEFAULT_CONTENT_ORDER.includes(k)),
-    ...DEFAULT_CONTENT_ORDER.filter((k) => !storedOrder.includes(k)),
-  ];
-
   return {
     eyebrow: data.eyebrow,
     headline: data.headline,
@@ -128,10 +148,12 @@ export async function getAboutPage(): Promise<AboutContent> {
     marquee_items: data.marquee_items ?? [],
     principles: (data.principles ?? []) as Principle[],
     timeline: (data.timeline ?? []) as TimelineEntry[],
+    awards: (data.awards ?? []) as Award[],
     sections,
     show_marquee: data.show_marquee ?? true,
     show_principles: data.show_principles ?? true,
     show_timeline: data.show_timeline ?? true,
-    content_order: contentOrder,
+    show_awards: data.show_awards ?? true,
+    content_order: normalizeContentOrder(data.content_order),
   };
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Marquee from "@/components/Marquee";
 import ProjectGallery from "@/components/ProjectGallery";
 import Timeline from "@/components/Timeline";
+import Awards from "@/components/Awards";
 import TreatmentSmear from "@/components/TreatmentSmear";
 import RevealHeading from "@/components/RevealHeading";
 import WatchingHead from "@/components/WatchingHead";
@@ -57,6 +58,15 @@ export default async function AboutPage() {
             </div>
           ))}
         </div>
+      </section>
+    );
+  }
+
+  if (about.show_awards && about.awards.length > 0) {
+    blocks.awards = (
+      <section className="px-page py-(--space-3)">
+        <h2 className="font-mono text-xs uppercase tracking-widest text-fg-muted mb-8">Awards</h2>
+        <Awards awards={about.awards} />
       </section>
     );
   }

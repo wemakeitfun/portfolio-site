@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/admin";
-import { DEFAULT_CONTENT_ORDER, type AboutContent, type ContentBlockKey } from "@/lib/about";
+import { normalizeContentOrder, type AboutContent } from "@/lib/about";
 import type { AboutMediaRow, AboutSectionRow, TextBlockRow } from "@/lib/media";
 import AboutForm from "./AboutForm";
 
@@ -19,11 +19,13 @@ export default async function AdminAboutPage() {
     marquee_items: data?.marquee_items ?? [],
     principles: data?.principles ?? [],
     timeline: data?.timeline ?? [],
+    awards: data?.awards ?? [],
     sections: [], // AboutForm builds its own section+media state from the two arrays below
     show_marquee: data?.show_marquee ?? true,
     show_principles: data?.show_principles ?? true,
     show_timeline: data?.show_timeline ?? true,
-    content_order: (data?.content_order as ContentBlockKey[] | undefined) ?? DEFAULT_CONTENT_ORDER,
+    show_awards: data?.show_awards ?? true,
+    content_order: normalizeContentOrder(data?.content_order),
   };
 
   return (

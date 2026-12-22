@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { DEFAULT_CONTENT_ORDER, type AboutContent, type ContentBlockKey, type Principle, type TimelineEntry } from "@/lib/about";
+import { DEFAULT_CONTENT_ORDER, type AboutContent, type ContentBlockKey, type Principle, type TimelineEntry, type Award } from "@/lib/about";
 import {
   MEDIA_BUCKET,
   mediaUrl,
@@ -37,6 +37,7 @@ const smallBtn =
 const CONTENT_BLOCK_LABELS: Record<ContentBlockKey, string> = {
   marquee: "Scrolling marquee",
   principles: "How we work",
+  awards: "Awards",
   timeline: "Timeline",
   sections: "Sections",
 };
@@ -130,6 +131,8 @@ export default function AboutForm({
   const [showMarquee, setShowMarquee] = useState(initial.show_marquee);
   const [showPrinciples, setShowPrinciples] = useState(initial.show_principles);
   const [showTimeline, setShowTimeline] = useState(initial.show_timeline);
+  const [awards, setAwards] = useState<Award[]>(initial.awards);
+  const [showAwards, setShowAwards] = useState(initial.show_awards);
   const [contentOrder, setContentOrder] = useState<ContentBlockKey[]>(
     initial.content_order.length ? initial.content_order : DEFAULT_CONTENT_ORDER,
   );
@@ -403,6 +406,8 @@ export default function AboutForm({
           show_marquee: showMarquee,
           show_principles: showPrinciples,
           show_timeline: showTimeline,
+          awards: awards.filter((a) => a.show.trim() || a.work.trim()),
+          show_awards: showAwards,
           content_order: contentOrder,
         })
         .eq("id", true);
@@ -716,6 +721,98 @@ export default function AboutForm({
           className="w-full rounded-md border border-dashed border-border py-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent"
         >
           Add item
+        </button>
+      </section>
+
+      {/* ---- Awards ---- */}
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="font-display text-3xl tracking-wide">Awards</h2>
+            <p className="mt-1 text-sm text-fg-muted">
+              The page groups these by year and show, so the order here only matters for ties. Use &quot;How
+              many&quot; for totals like 9 Gold. Results of Judge or Speaker are listed separately. A link can be
+              a page on this site (like /ads/mojo-energy-pouches) or a full https:// address.
+            </p>
+          </div>
+          <label className="flex cursor-pointer items-center gap-3">
+            <input
+              type="checkbox"
+              checked={showAwards}
+              onChange={(e) => setShowAwards(e.target.checked)}
+              className="h-4 w-4 accent-[#d7ff3f]"
+            />
+            <span className={labelCls}>Show on page</span>
+          </label>
+        </div>
+
+        <ul className="space-y-4">
+          {awards.map((a, i) => (
+            <li key={i} className="space-y-3 rounded-md border border-border p-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    ["year", "Year"],
+                    ["show", "Show — e.g. Clios"],
+                    ["level", "Result — e.g. Gold, Judge"],
+                    ["count", "How many (blank = 1)"],
+                    ["work", "Work"],
+                    ["category", "Category"],
+                    ["link", "Link (optional)"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <input
+                    key={field}
+                    aria-label={label}
+                    placeholder={label}
+                    value={a[field] ?? ""}
+                    onChange={(e) =>
+                      setAwards((prev) => prev.map((x, j) => (j === i ? { ...x, [field]: e.target.value } : x)))
+                    }
+                    className={inputCls}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAwards((prev) => moved(prev, i, i - 1))}
+                  disabled={i === 0}
+                  className={smallBtn}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAwards((prev) => moved(prev, i, i + 1))}
+                  disabled={i === awards.length - 1}
+                  className={smallBtn}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAwards((prev) => prev.filter((_, j) => j !== i))}
+                  className={`${smallBtn} hover:!text-red-400`}
+                >
+                  Delete
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <button
+          type="button"
+          onClick={() =>
+            setAwards((prev) => [
+              { year: "", show: "", level: "", count: "", category: "", work: "", link: "" },
+              ...prev,
+            ])
+          }
+          className="w-full rounded-md border border-dashed border-border py-3 font-mono text-xs uppercase tracking-widest transition-colors hover:border-accent"
+        >
+          Add award (goes to the top)
         </button>
       </section>
 
