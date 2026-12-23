@@ -13,6 +13,7 @@ import {
   type GalleryStyle,
   type HoverEffect,
   type MediaRow,
+  normalizeLink,
   type ProjectRow,
   type Section,
   type SectionKind,
@@ -609,6 +610,23 @@ export default function ProjectForm({
     const { error } = await supabase.from("project_media").update({ alt: alt || null }).eq("id", id);
     if (error) return setError(errMsg(error));
     setMedia((prev) => prev.map((m) => (m.id === id ? { ...m, alt: alt || null } : m)));
+  }
+
+  /** Saves an image's link, tidied up; says so if it isn't an address. */
+  async function saveLink(id: string, input: HTMLInputElement) {
+    const current = media.find((m) => m.id === id);
+    if (!current) return;
+    const link = normalizeLink(input.value);
+    if (!link && input.value.trim()) {
+      return setError(`"${input.value.trim()}" isn't a link. Use https://example.com or a page here like /art.`);
+    }
+    input.value = link ?? "";
+    if ((current.link_url ?? null) === link) return;
+    setError(null);
+    const { error } = await supabase.from("project_media").update({ link_url: link }).eq("id", id);
+    if (error) return setError(errMsg(error));
+    setMedia((prev) => prev.map((m) => (m.id === id ? { ...m, link_url: link } : m)));
+    router.refresh();
   }
 
   async function saveAutoplay(id: string, autoplay: boolean) {
@@ -1260,6 +1278,31 @@ export default function ProjectForm({
                           onBlur={(e) => saveAlt(m.id, e.target.value)}
                           className={inputCls}
                         />
+                        {m.kind === "image" && (sec.style === "grid" || sec.style === "slideshow") && (
+                          <label className="block space-y-1">
+                            <span className="flex justify-between gap-2 font-mono text-[10px] uppercase tracking-widest text-fg-muted">
+                              Link — opens on click
+                              {m.link_url && (
+                                <a href={m.link_url} target="_blank" rel="noopener noreferrer" className="text-accent">
+                                  Saved · test ↗
+                                </a>
+                              )}
+                            </span>
+                            <input
+                              defaultValue={m.link_url ?? ""}
+                              placeholder="https://… or /page"
+                              inputMode="url"
+                              onBlur={(e) => saveLink(m.id, e.target)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  e.currentTarget.blur();
+                                }
+                              }}
+                              className={inputCls}
+                            />
+                          </label>
+                        )}
                         {m.kind === "video" && (
                           <label className="block space-y-1">
                             <span className="font-mono text-[10px] uppercase tracking-widest text-fg-muted">

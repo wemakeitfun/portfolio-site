@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { mediaUrl, type MediaRow } from "@/lib/media";
+import { linkTargetProps, mediaUrl, normalizeLink, type MediaRow } from "@/lib/media";
 import ProjectMedia from "./ProjectMedia";
+import ImageLinkBadge from "./ImageLinkBadge";
 
 /**
  * A single stable frame that click-advances through `items` (images and/or
@@ -52,6 +53,7 @@ export default function MediaSlideshow({
     ? `${title} — ${current.kind === "video" ? "video" : "image"} ${index + 1} of ${items.length}`
     : undefined;
   const frame = items[0];
+  const link = current.kind === "image" ? normalizeLink(current.link_url) : null;
 
   function advance() {
     setIndex((i) => (i + 1) % items.length);
@@ -68,6 +70,8 @@ export default function MediaSlideshow({
         <img key={m.id} src={mediaUrl(m.path)} alt="" aria-hidden className="hidden" />
       ))}
 
+      {/* The link sits beside the frame, not inside it: clicking the frame still changes slide. */}
+      <div className="relative">
       <div
         role="button"
         tabIndex={0}
@@ -105,10 +109,17 @@ export default function MediaSlideshow({
         </div>
 
         {items.length > 1 && (
-          <div className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-bg/70 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-fg backdrop-blur-sm">
+          <div className={`pointer-events-none absolute bottom-3 ${link ? "left-3" : "right-3"} rounded-full bg-bg/70 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-fg backdrop-blur-sm`}>
             {index + 1} / {items.length}
           </div>
         )}
+      </div>
+      {link && (
+        <a href={link} {...linkTargetProps(link)} className="group absolute bottom-3 right-3">
+          <ImageLinkBadge className="block" />
+          <span className="sr-only">: {current.alt || slideLabel}</span>
+        </a>
+      )}
       </div>
       {current.alt && (
         <p className="mt-3 font-mono text-xs uppercase tracking-widest text-fg-muted">{current.alt}</p>

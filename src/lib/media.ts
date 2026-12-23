@@ -57,6 +57,8 @@ export type MediaRow = {
   is_cover: boolean;
   /** Videos only: start muted and looping on their own when scrolled into view. */
   autoplay: boolean;
+  /** Images in project galleries only: opened when the image is clicked. */
+  link_url?: string | null;
   created_at: string;
 };
 
@@ -117,6 +119,24 @@ export type AboutMediaRow = {
 /** Public URL of a file in the portfolio-media bucket. */
 export function mediaUrl(path: string) {
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${MEDIA_BUCKET}/${path}`;
+}
+
+/**
+ * Turns what was typed in an image's "Link" box into a safe address: a page on
+ * this site ("/art/name-tags"), or a web/email address ("example.com" gains
+ * https://). Returns null for anything else, so nothing like "javascript:" runs.
+ */
+export function normalizeLink(input: string | null | undefined): string | null {
+  const value = (input ?? "").trim();
+  if (!value || /[\s\\]/.test(value)) return null;
+  if (value.startsWith("/")) return value.startsWith("//") ? null : value;
+  if (/^(https?:\/\/|mailto:)./i.test(value)) return value;
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(value) ? `https://${value}` : null;
+}
+
+/** Links that leave the site open in a new tab. */
+export function linkTargetProps(link: string) {
+  return link.startsWith("/") ? {} : { target: "_blank", rel: "noopener noreferrer" };
 }
 
 /** Relative luminance (WCAG) of a hex color, 0 (black) to 1 (white). */

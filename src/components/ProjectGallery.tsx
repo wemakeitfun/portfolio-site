@@ -1,9 +1,10 @@
-import { galleryColsClass, mediaUrl, type MediaRow } from "@/lib/media";
+import { galleryColsClass, linkTargetProps, mediaUrl, normalizeLink, type MediaRow } from "@/lib/media";
 import type { MediaSection } from "@/lib/portfolio";
 import ProjectMedia from "./ProjectMedia";
 import MediaSlideshow from "./MediaSlideshow";
 import Reveal from "./Reveal";
 import EmbedFrame from "./EmbedFrame";
+import ImageLinkBadge from "./ImageLinkBadge";
 import { parseEmbed } from "@/lib/embeds";
 import DeckRack, { type DeckItem } from "./deck-rack/DeckRack";
 import MojoCarousel from "./mojo-carousel/MojoCarousel";
@@ -188,6 +189,20 @@ export default function ProjectGallery({
               className={`mx-auto grid grid-cols-1 gap-(--space-1) ${galleryColsClass(section.columns)}`}
             >
               {section.media.map((m: MediaRow, j: number) => {
+                const name = title
+                  ? `${title} — ${m.kind === "video" ? "video" : "image"} ${j + 1}${section.media.length > 1 ? ` of ${section.media.length}` : ""}`
+                  : undefined;
+                // Videos keep their own click (play/pause), so only images link out.
+                const link = m.kind === "image" ? normalizeLink(m.link_url) : null;
+                const media = (
+                  <ProjectMedia
+                    media={m}
+                    sizes={`(min-width: 768px) ${Math.round((90 * section.width_percent) / 100 / section.columns)}vw, 100vw`}
+                    priority={i === 0 && j === 0}
+                    label={name}
+                    fit="contain"
+                  />
+                );
                 const figure = (
                 <figure key={m.id}>
                   <div
@@ -196,17 +211,14 @@ export default function ProjectGallery({
                       aspectRatio: m.width && m.height ? `${m.width} / ${m.height}` : "16 / 9",
                     }}
                   >
-                    <ProjectMedia
-                      media={m}
-                      sizes={`(min-width: 768px) ${Math.round((90 * section.width_percent) / 100 / section.columns)}vw, 100vw`}
-                      priority={i === 0 && j === 0}
-                      label={
-                        title
-                          ? `${title} — ${m.kind === "video" ? "video" : "image"} ${j + 1}${section.media.length > 1 ? ` of ${section.media.length}` : ""}`
-                          : undefined
-                      }
-                      fit="contain"
-                    />
+                    {link ? (
+                      <a href={link} {...linkTargetProps(link)} className="group absolute inset-0 block">
+                        {media}
+                        <ImageLinkBadge className="absolute bottom-3 right-3" />
+                      </a>
+                    ) : (
+                      media
+                    )}
                   </div>
                   {m.alt && (
                     <figcaption className="mt-3 font-mono text-xs uppercase tracking-widest text-fg-muted">
